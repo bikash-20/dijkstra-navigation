@@ -1,0 +1,689 @@
+
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: 'Google Sans', 'Roboto', sans-serif; background: #e8e0d8; }
+
+#app { width: 100%; height: 620px; position: relative; overflow: hidden; }
+
+#mapCanvas { width: 100%; height: 100%; display: block; }
+
+#sidebar {
+  position: absolute;
+  top: 12px; left: 12px;
+  width: 280px;
+  background: white;
+  border-radius: 8px;
+  box-shadow: 0 2px 10px rgba(0,0,0,0.25);
+  overflow: hidden;
+  z-index: 10;
+}
+
+#searchbar {
+  display: flex;
+  align-items: center;
+  padding: 12px 14px;
+  gap: 10px;
+  border-bottom: 1px solid #e8e8e8;
+}
+
+#searchbar svg { flex-shrink: 0; }
+
+#routeInfo {
+  padding: 10px 14px 6px;
+  font-size: 13px;
+  color: #444;
+}
+
+#routeInfo .route-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 500;
+  color: #1a73e8;
+  margin-bottom: 6px;
+}
+
+#routeInfo .via-text {
+  color: #666;
+  font-size: 12px;
+  margin-bottom: 8px;
+}
+
+#routeStats {
+  display: flex;
+  gap: 10px;
+  padding: 8px 0;
+  border-top: 1px solid #f0f0f0;
+}
+
+.stat-pill {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: #f1f3f4;
+  border-radius: 20px;
+  padding: 4px 10px;
+  font-size: 12px;
+  color: #333;
+  font-weight: 500;
+}
+
+#turnByTurn {
+  max-height: 150px;
+  overflow-y: auto;
+  padding: 6px 0;
+}
+
+.turn-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  font-size: 12px;
+  color: #333;
+  cursor: default;
+}
+
+.turn-item:hover { background: #f8f9fa; }
+
+.turn-dot {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  background: #1a73e8;
+  flex-shrink: 0;
+}
+
+.turn-dot.start { background: #34a853; }
+.turn-dot.end { background: #ea4335; }
+
+#hint {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(0,0,0,0.72);
+  color: white;
+  font-size: 12px;
+  padding: 7px 16px;
+  border-radius: 20px;
+  white-space: nowrap;
+  z-index: 10;
+  font-family: 'Roboto', sans-serif;
+}
+
+#zoomCtrl {
+  position: absolute;
+  bottom: 52px;
+  right: 16px;
+  display: flex;
+  flex-direction: column;
+  background: white;
+  border-radius: 4px;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.3);
+  z-index: 10;
+  overflow: hidden;
+}
+
+.zoom-btn {
+  width: 32px; height: 32px;
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer;
+  font-size: 18px;
+  color: #666;
+  border: none;
+  background: white;
+  border-bottom: 1px solid #e8e8e8;
+  user-select: none;
+}
+
+.zoom-btn:last-child { border-bottom: none; }
+.zoom-btn:hover { background: #f1f3f4; }
+
+#scaleBar {
+  position: absolute;
+  bottom: 14px;
+  right: 56px;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.scale-line {
+  height: 3px;
+  width: 60px;
+  background: white;
+  border: 1.5px solid #666;
+  border-top: none;
+}
+
+.scale-label {
+  font-size: 10px;
+  color: #333;
+  font-weight: 500;
+  font-family: 'Roboto', sans-serif;
+}
+
+#mapType {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  background: white;
+  border-radius: 4px;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.3);
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #1a73e8;
+  cursor: pointer;
+  z-index: 10;
+}
+
+.loading-pulse {
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: #1a73e8;
+  animation: pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%,100%{ opacity:0.3; transform:scale(0.8); }
+  50%{ opacity:1; transform:scale(1.2); }
+}
+</style>
+
+<div id="app">
+  <canvas id="mapCanvas"></canvas>
+
+  <div id="sidebar">
+    <div id="searchbar">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+        <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z" fill="#ea4335"/>
+      </svg>
+      <div>
+        <div style="font-size:13px;font-weight:500;color:#202124;" id="routeLabel">Select start & destination</div>
+        <div style="font-size:11px;color:#80868b;">Right-click = start · Left-click = end</div>
+      </div>
+      <div class="loading-pulse" id="pulse" style="display:none;margin-left:auto;"></div>
+    </div>
+    <div id="routeInfo" style="display:none;">
+      <div class="route-header">
+        <svg width="14" height="14" viewBox="0 0 24 24"><path d="M13.5 5.5c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zM9.8 8.9L7 23h2.1l1.8-8 2.1 2v6h2v-7.5l-2.1-2 .6-3C14.8 12 16.8 13 19 13v-2c-1.9 0-3.5-1-4.3-2.4l-1-1.6c-.4-.6-1-1-1.7-1-.3 0-.5.1-.8.1L6 8.3V13h2V9.6l1.8-.7" fill="#1a73e8"/></svg>
+        <span id="distLabel">0 km · 0 min</span>
+      </div>
+      <div class="via-text" id="viaLabel">via fastest route</div>
+      <div id="routeStats">
+        <div class="stat-pill">
+          <svg width="12" height="12" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 14.5v-9l6 4.5-6 4.5z" fill="#34a853"/></svg>
+          <span id="statStops">0 stops</span>
+        </div>
+        <div class="stat-pill">
+          <svg width="12" height="12" viewBox="0 0 24 24"><path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67V7z" fill="#1a73e8"/></svg>
+          <span id="statTime">0 min</span>
+        </div>
+      </div>
+    </div>
+    <div id="turnByTurn"></div>
+  </div>
+
+  <div id="hint">Right-click a node to set START · Left-click a node to set DESTINATION</div>
+
+  <div id="zoomCtrl">
+    <button class="zoom-btn" id="zoomIn">+</button>
+    <button class="zoom-btn" id="zoomOut">−</button>
+  </div>
+
+  <div id="scaleBar">
+    <div class="scale-line"></div>
+    <div class="scale-label">1 km</div>
+  </div>
+
+  <div id="mapType">Satellite</div>
+</div>
+
+<script>
+const canvas = document.getElementById('mapCanvas');
+const ctx = canvas.getContext('2d');
+
+const MAP_COLORS = {
+  water: '#aadaff',
+  park: '#c8e6c0',
+  building: '#ddd8cc',
+  road_major: '#ffffff',
+  road_minor: '#f5f1ec',
+  road_stroke: '#ccc5b8',
+  bg: '#e8e0d8',
+  label: '#5c5c5c',
+  label_major: '#333',
+};
+
+const RAW_NODES = {
+  'Northgate':   {x:320, y:60},
+  'Westfield':   {x:100, y:160},
+  'Uptown':      {x:520, y:110},
+  'Riverside':   {x:160, y:280},
+  'Central':     {x:380, y:260},
+  'Eastpark':    {x:600, y:220},
+  'Harbor':      {x:80,  y:420},
+  'Midtown':     {x:300, y:400},
+  'Commerce':    {x:520, y:380},
+  'Lakeside':    {x:680, y:350},
+  'Southport':   {x:180, y:540},
+  'Downtown':    {x:400, y:520},
+  'Airport':     {x:620, y:510},
+  'Beachfront':  {x:260, y:650},
+  'Terminal':    {x:530, y:640},
+};
+
+const RAW_EDGES = [
+  ['Northgate','Westfield',8],['Northgate','Uptown',7],['Northgate','Central',9],
+  ['Westfield','Riverside',6],['Westfield','Harbor',10],
+  ['Uptown','Eastpark',5],['Uptown','Central',6],
+  ['Riverside','Central',5],['Riverside','Harbor',7],['Riverside','Midtown',6],
+  ['Central','Eastpark',6],['Central','Midtown',5],['Central','Commerce',7],
+  ['Eastpark','Lakeside',4],['Eastpark','Commerce',6],
+  ['Harbor','Southport',6],['Harbor','Midtown',5],
+  ['Midtown','Commerce',4],['Midtown','Southport',7],['Midtown','Downtown',5],
+  ['Commerce','Lakeside',5],['Commerce','Downtown',6],['Commerce','Airport',7],
+  ['Lakeside','Airport',6],
+  ['Southport','Downtown',6],['Southport','Beachfront',5],
+  ['Downtown','Airport',7],['Downtown','Beachfront',6],['Downtown','Terminal',5],
+  ['Airport','Terminal',6],
+  ['Beachfront','Terminal',7],
+];
+
+let zoom = 1, panX = 0, panY = 0;
+let isDragging = false, lastMouse = null;
+
+function project(raw, cw, ch) {
+  const pad = 80;
+  const xs = Object.values(raw).map(n=>n.x);
+  const ys = Object.values(raw).map(n=>n.y);
+  const mnx=Math.min(...xs), mxx=Math.max(...xs);
+  const mny=Math.min(...ys), mxy=Math.max(...ys);
+  const scaleX=(cw-pad*2)/(mxx-mnx);
+  const scaleY=(ch-pad*2)/(mxy-mny);
+  const sc=Math.min(scaleX,scaleY);
+  return Object.fromEntries(
+    Object.entries(raw).map(([k,v])=>[k,{
+      x: pad+(v.x-mnx)*sc + (cw-pad*2-(mxx-mnx)*sc)/2,
+      y: pad+(v.y-mny)*sc + (ch-pad*2-(mxy-mny)*sc)/2,
+      name: k
+    }])
+  );
+}
+
+let nodes = {};
+
+function buildGraph() {
+  const g = {};
+  for(const k of Object.keys(RAW_NODES)) g[k]=[];
+  for(const [a,b,d] of RAW_EDGES){
+    g[a].push({dest:b,dist:d});
+    g[b].push({dest:a,dist:d});
+  }
+  return g;
+}
+
+const graph = buildGraph();
+
+function dijkstra(start, end) {
+  const dist = {}, prev = {};
+  for(const k of Object.keys(nodes)) dist[k]=Infinity;
+  dist[start]=0;
+  const visited = new Set();
+  const pq = [[0,start]];
+  while(pq.length) {
+    pq.sort((a,b)=>a[0]-b[0]);
+    const [d,u] = pq.shift();
+    if(visited.has(u)) continue;
+    visited.add(u);
+    if(u===end) break;
+    for(const {dest,dist:w} of graph[u]||[]) {
+      const nd = d+w;
+      if(nd<dist[dest]) {
+        dist[dest]=nd;
+        prev[dest]=u;
+        pq.push([nd,dest]);
+      }
+    }
+  }
+  if(dist[end]===Infinity) return [];
+  const path=[];
+  for(let v=end; v; v=prev[v]) path.unshift(v);
+  return path;
+}
+
+let startNode = 'Westfield';
+let endNode = 'Airport';
+let path = [];
+let carT = 0;
+let lastTime = 0;
+
+function computePath() {
+  path = dijkstra(startNode, endNode);
+  carT = 0;
+  updateSidebar();
+}
+
+function totalDist(p) {
+  let d = 0;
+  for(let i=0;i+1<p.length;i++){
+    const e = RAW_EDGES.find(([a,b])=>(a===p[i]&&b===p[i+1])||(a===p[i+1]&&b===p[i]));
+    if(e) d+=e[2];
+  }
+  return d;
+}
+
+function updateSidebar() {
+  const ri = document.getElementById('routeInfo');
+  const rl = document.getElementById('routeLabel');
+  if(path.length<2){ ri.style.display='none'; rl.textContent='No route found'; return; }
+  ri.style.display='block';
+  const d = totalDist(path);
+  const mins = Math.round(d*2.1);
+  document.getElementById('distLabel').textContent = d+' km · '+mins+' min';
+  document.getElementById('viaLabel').textContent = 'via '+path.slice(1,-1).join(' → ');
+  document.getElementById('statStops').textContent = (path.length-2)+' stops';
+  document.getElementById('statTime').textContent = mins+' min';
+  rl.textContent = startNode+' → '+endNode;
+  const tbt = document.getElementById('turnByTurn');
+  tbt.innerHTML = path.map((n,i)=>`
+    <div class="turn-item">
+      <div class="turn-dot ${i===0?'start':i===path.length-1?'end':''}"></div>
+      <span>${n}</span>
+      ${i<path.length-1 ? '<span style="margin-left:auto;color:#80868b;font-size:11px;">'+
+        (RAW_EDGES.find(([a,b])=>(a===path[i]&&b===path[i+1])||(a===path[i+1]&&b===path[i]))||[,,0])[2]+' km</span>' : ''}
+    </div>`).join('');
+}
+
+function resize() {
+  canvas.width = canvas.offsetWidth;
+  canvas.height = canvas.offsetHeight;
+  nodes = project(RAW_NODES, canvas.width, canvas.height);
+}
+
+function worldToScreen(x, y) {
+  return { x: x*zoom + panX, y: y*zoom + panY };
+}
+
+function screenToWorld(x, y) {
+  return { x: (x-panX)/zoom, y: (y-panY)/zoom };
+}
+
+function drawMap(ts) {
+  const cw=canvas.width, ch=canvas.height;
+  ctx.clearRect(0,0,cw,ch);
+
+  ctx.fillStyle = MAP_COLORS.bg;
+  ctx.fillRect(0,0,cw,ch);
+
+  ctx.save();
+  ctx.translate(panX, panY);
+  ctx.scale(zoom, zoom);
+
+  drawDecorations(cw, ch);
+  drawRoads();
+  drawPath();
+  drawNodes();
+  drawCar(ts);
+
+  ctx.restore();
+}
+
+function drawDecorations(cw, ch) {
+  const parks = [
+    {x:60,y:60,w:120,h:80},
+    {x:600,y:60,w:100,h:100},
+    {x:350,y:320,w:80,h:60},
+    {x:100,y:470,w:90,h:70},
+    {x:500,y:440,w:110,h:80},
+  ];
+  for(const p of parks) {
+    ctx.fillStyle = MAP_COLORS.park;
+    ctx.beginPath();
+    ctx.roundRect(p.x,p.y,p.w,p.h,8);
+    ctx.fill();
+  }
+
+  const waters = [
+    {x:620,y:60,w:130,h:140,r:20},
+    {x:0,y:590,w:200,h:100,r:0},
+  ];
+  ctx.fillStyle = MAP_COLORS.water;
+  for(const w of waters) {
+    ctx.beginPath();
+    ctx.roundRect(w.x,w.y,w.w,w.h,w.r);
+    ctx.fill();
+  }
+
+  const blocks = [
+    {x:200,y:80,w:50,h:40},{x:270,y:70,w:40,h:50},
+    {x:450,y:150,w:55,h:35},{x:520,y:160,w:40,h:45},
+    {x:190,y:300,w:45,h:35},{x:240,y:310,w:50,h:30},
+    {x:410,y:280,w:40,h:40},{x:460,y:290,w:50,h:35},
+    {x:320,y:440,w:55,h:35},{x:380,y:450,w:45,h:40},
+    {x:200,y:560,w:40,h:35},{x:250,y:555,w:50,h:40},
+    {x:460,y:550,w:55,h:40},{x:520,y:545,w:40,h:45},
+    {x:570,y:230,w:50,h:40},{x:620,y:240,w:45,h:35},
+  ];
+  ctx.fillStyle = MAP_COLORS.building;
+  for(const b of blocks) {
+    ctx.fillRect(b.x,b.y,b.w,b.h);
+  }
+}
+
+function drawRoads() {
+  for(const [a,b,d] of RAW_EDGES) {
+    const na=nodes[a], nb=nodes[b];
+    const isMajor = d>=8;
+    ctx.strokeStyle = MAP_COLORS.road_stroke;
+    ctx.lineWidth = isMajor ? 10/zoom+4 : 7/zoom+2;
+    ctx.lineCap='round';
+    ctx.beginPath();
+    ctx.moveTo(na.x,na.y);
+    ctx.lineTo(nb.x,nb.y);
+    ctx.stroke();
+
+    ctx.strokeStyle = isMajor ? MAP_COLORS.road_major : MAP_COLORS.road_minor;
+    ctx.lineWidth = isMajor ? 10/zoom : 7/zoom;
+    ctx.beginPath();
+    ctx.moveTo(na.x,na.y);
+    ctx.lineTo(nb.x,nb.y);
+    ctx.stroke();
+  }
+
+  for(const [a,b,d] of RAW_EDGES) {
+    const na=nodes[a], nb=nodes[b];
+    if(d>=8) {
+      const mx=(na.x+nb.x)/2, my=(na.y+nb.y)/2;
+      const angle=Math.atan2(nb.y-na.y,nb.x-na.x);
+      ctx.save();
+      ctx.translate(mx,my);
+      ctx.rotate(angle);
+      ctx.fillStyle = '#888';
+      ctx.font = `${Math.max(8,10/zoom)}px Roboto,sans-serif`;
+      ctx.textAlign='center';
+      ctx.textBaseline='middle';
+      ctx.fillText(d+' km',0,-8/zoom);
+      ctx.restore();
+    }
+  }
+}
+
+function drawPath() {
+  if(path.length<2) return;
+  ctx.shadowColor='rgba(66,133,244,0.4)';
+  ctx.shadowBlur=8/zoom;
+  ctx.strokeStyle='#4285f4';
+  ctx.lineWidth=7/zoom;
+  ctx.lineCap='round';
+  ctx.lineJoin='round';
+  ctx.setLineDash([]);
+  ctx.beginPath();
+  ctx.moveTo(nodes[path[0]].x, nodes[path[0]].y);
+  for(let i=1;i<path.length;i++) ctx.lineTo(nodes[path[i]].x, nodes[path[i]].y);
+  ctx.stroke();
+  ctx.shadowBlur=0;
+
+  ctx.strokeStyle='rgba(255,255,255,0.6)';
+  ctx.lineWidth=2/zoom;
+  ctx.setLineDash([6/zoom,8/zoom]);
+  ctx.beginPath();
+  ctx.moveTo(nodes[path[0]].x, nodes[path[0]].y);
+  for(let i=1;i<path.length;i++) ctx.lineTo(nodes[path[i]].x, nodes[path[i]].y);
+  ctx.stroke();
+  ctx.setLineDash([]);
+}
+
+function drawNodes() {
+  for(const [name, node] of Object.entries(nodes)) {
+    const isStart = name===startNode;
+    const isEnd = name===endNode;
+    const onPath = path.includes(name);
+
+    let r = 8/zoom;
+    let fill = '#fff', stroke = '#aaa', sw = 1.5/zoom;
+
+    if(isStart){ fill='#34a853'; stroke='#2d8e47'; r=11/zoom; sw=2/zoom; }
+    else if(isEnd){ fill='#ea4335'; stroke='#c23529'; r=11/zoom; sw=2/zoom; }
+    else if(onPath){ fill='#4285f4'; stroke='#2a6cc7'; r=9/zoom; sw=1.5/zoom; }
+
+    ctx.shadowColor='rgba(0,0,0,0.2)';
+    ctx.shadowBlur=4/zoom;
+    ctx.fillStyle=fill;
+    ctx.strokeStyle=stroke;
+    ctx.lineWidth=sw;
+    ctx.beginPath();
+    ctx.arc(node.x, node.y, r, 0, Math.PI*2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.shadowBlur=0;
+
+    ctx.font=`bold ${Math.max(9,11/zoom)}px 'Google Sans',Roboto,sans-serif`;
+    ctx.textAlign='center';
+    ctx.textBaseline='bottom';
+    ctx.fillStyle='rgba(0,0,0,0.8)';
+    ctx.fillText(name, node.x, node.y-r-2/zoom);
+  }
+}
+
+let carSegment = 0, carSeg = 0;
+const CAR_SPEED = 40;
+
+function drawCar(ts) {
+  if(path.length<2) return;
+  const dt = Math.min((ts-lastTime)/1000, 0.05);
+  lastTime = ts;
+
+  carSeg += CAR_SPEED * dt;
+
+  function segLen(i) {
+    const a=nodes[path[i]], b=nodes[path[i+1]];
+    return Math.hypot(b.x-a.x, b.y-a.y);
+  }
+
+  while(carSegment<path.length-1 && carSeg>=segLen(carSegment)) {
+    carSeg -= segLen(carSegment);
+    carSegment++;
+    if(carSegment>=path.length-1){ carSegment=0; carSeg=0; break; }
+  }
+
+  if(carSegment>=path.length-1) return;
+  const a=nodes[path[carSegment]], b=nodes[path[carSegment+1]];
+  const sl=segLen(carSegment);
+  const t=sl>0?Math.min(carSeg/sl,1):0;
+  const cx=a.x+(b.x-a.x)*t, cy=a.y+(b.y-a.y)*t;
+  const angle=Math.atan2(b.y-a.y,b.x-a.x);
+
+  const cr=10/zoom;
+  ctx.shadowColor='rgba(0,0,0,0.4)';
+  ctx.shadowBlur=6/zoom;
+
+  ctx.fillStyle='#fbbc04';
+  ctx.strokeStyle='#e8a800';
+  ctx.lineWidth=1.5/zoom;
+  ctx.beginPath();
+  ctx.arc(cx,cy,cr,0,Math.PI*2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.shadowBlur=0;
+
+  ctx.save();
+  ctx.translate(cx,cy);
+  ctx.rotate(angle);
+  ctx.fillStyle='#5f4500';
+  ctx.font=`bold ${Math.max(8,12/zoom)}px sans-serif`;
+  ctx.textAlign='center';
+  ctx.textBaseline='middle';
+  ctx.fillText('▶',0,0);
+  ctx.restore();
+}
+
+function getNodeAt(sx, sy) {
+  const w = screenToWorld(sx, sy);
+  for(const [name, node] of Object.entries(nodes)) {
+    const dx=node.x-w.x, dy=node.y-w.y;
+    if(Math.hypot(dx,dy)<18/zoom) return name;
+  }
+  return null;
+}
+
+canvas.addEventListener('contextmenu', e=>{ e.preventDefault();
+  const n=getNodeAt(e.offsetX,e.offsetY);
+  if(n&&n!==endNode){ startNode=n; carSegment=0; carSeg=0; computePath(); }
+});
+
+canvas.addEventListener('click', e=>{
+  if(isDragging) return;
+  const n=getNodeAt(e.offsetX,e.offsetY);
+  if(n&&n!==startNode){ endNode=n; carSegment=0; carSeg=0; computePath(); }
+});
+
+canvas.addEventListener('mousedown', e=>{ isDragging=false; lastMouse={x:e.offsetX,y:e.offsetY}; });
+canvas.addEventListener('mousemove', e=>{
+  if(!lastMouse) return;
+  const dx=e.offsetX-lastMouse.x, dy=e.offsetY-lastMouse.y;
+  if(Math.hypot(dx,dy)>3) isDragging=true;
+  if(isDragging){ panX+=dx; panY+=dy; lastMouse={x:e.offsetX,y:e.offsetY}; }
+});
+canvas.addEventListener('mouseup', ()=>{ lastMouse=null; });
+
+canvas.addEventListener('wheel', e=>{
+  e.preventDefault();
+  const factor = e.deltaY<0?1.12:1/1.12;
+  const cx=e.offsetX, cy=e.offsetY;
+  panX=(panX-cx)*factor+cx;
+  panY=(panY-cy)*factor+cy;
+  zoom*=factor;
+  zoom=Math.max(0.4,Math.min(4,zoom));
+},{passive:false});
+
+document.getElementById('zoomIn').onclick=()=>{
+  zoom=Math.min(4,zoom*1.2);
+  panX=(panX-canvas.width/2)*1.2+canvas.width/2;
+  panY=(panY-canvas.height/2)*1.2+canvas.height/2;
+};
+document.getElementById('zoomOut').onclick=()=>{
+  zoom=Math.max(0.4,zoom/1.2);
+  panX=(panX-canvas.width/2)/1.2+canvas.width/2;
+  panY=(panY-canvas.height/2)/1.2+canvas.height/2;
+};
+
+document.getElementById('mapType').onclick=function(){
+  this.textContent=this.textContent==='Satellite'?'Map':'Satellite';
+};
+
+window.addEventListener('resize', ()=>{ resize(); computePath(); });
+
+function loop(ts) {
+  drawMap(ts);
+  requestAnimationFrame(loop);
+}
+
+resize();
+computePath();
+requestAnimationFrame(loop);
+</script>
